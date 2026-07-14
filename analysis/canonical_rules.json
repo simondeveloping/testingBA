@@ -1,0 +1,74 @@
+[
+  {
+    "md_Name": "adr-001.md",
+    "Rule": "Files under src/controllers/** must not import any module from src/db/**."
+  },
+  {
+    "md_Name": "adr-001.md",
+    "Rule": "Files under src/controllers/** may only call functions from src/repositories/*.js to read or write data."
+  },
+  {
+    "md_Name": "adr-001.md",
+    "Rule": "Repositories must encapsulate all SQL and DB client calls."
+  },
+  {
+    "md_Name": "adr-002.md",
+    "Rule": "All configuration values and secrets must be obtained exclusively through src/config/config.js."
+  },
+  {
+    "md_Name": "adr-002.md",
+    "Rule": "src/config/config.js must read values from process.env and export them as a bundled collection."
+  },
+  {
+    "md_Name": "adr-002.md",
+    "Rule": "Process.env must not be used directly outside of src/config/config.js."
+  },
+  {
+    "md_Name": "adr-002.md",
+    "Rule": "Outside of src/config/config.js, no string literals may be assigned to variables named apiKey, secret, password, or token."
+  },
+  {
+    "md_Name": "adr-002.md",
+    "Rule": "Modules that require credentials must import src/config/config.js and read the values from it."
+  },
+  {
+    "md_Name": "adr-002.md",
+    "Rule": "A violation occurs if a file outside src/config/ references process.env or contains a hard-coded secret literal."
+  },
+  {
+    "md_Name": "adr-003.md",
+    "Rule": "Files under src/services/, src/controllers/, and src/repositories/ must not directly call console.log, console.error, or console.warn."
+  },
+  {
+    "md_Name": "adr-003.md",
+    "Rule": "Instead, those files must use the central logger from src/utils/logger.js (e.g., logger.info(...) or logger.error(...))."
+  },
+  {
+    "md_Name": "adr-003.md",
+    "Rule": "The central logger implementation in src/utils/logger.js is exempt from this rule because it encapsulates console output."
+  },
+  {
+    "md_Name": "adr-003.md",
+    "Rule": "A violation is triggered when a file under src/services/, src/controllers/, or src/repositories/ calls console.log, console.error, or console.warn instead of using the logger from src/utils/logger.js."
+  },
+  {
+    "md_Name": "adr-004.md",
+    "Rule": "Controllers may only ingest input, call a single function from the service layer (src/services/*.js), and return that function's result."
+  },
+  {
+    "md_Name": "adr-004.md",
+    "Rule": "All calculations, validations, and other business rules must be encapsulated in src/services/*.js."
+  },
+  {
+    "md_Name": "adr-004.md",
+    "Rule": "Controllers must not perform arithmetic operations, pricing/discount/tax logic, or multi-step decision logic for business rules."
+  },
+  {
+    "md_Name": "adr-004.md",
+    "Rule": "Every reusable business rule must be implemented as a function in src/services/*.js, and the controller must only call that function."
+  },
+  {
+    "md_Name": "adr-004.md",
+    "Rule": "A file under src/controllers  must not contain its own calculation or decision logic; such logic must be delegated to a service function in src/services/."
+  }
+]

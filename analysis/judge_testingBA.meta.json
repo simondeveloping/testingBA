@@ -1,0 +1,21 @@
+{
+  "script": "adr_judge.py",
+  "timestamp_utc": "2026-07-14T09:53:39Z",
+  "model_name": "gpt-5-nano",
+  "api_url": "http://d-ew-bp03.devlef.campus.rwth-aachen.de:42000/v1/chat/completions",
+  "output_file": "Results/llms/judge_testingBA.csv",
+  "input_root": "/home/ps-admin/_Arbeit/testing/ADRPaper/replication_package_ADR/replication_package/LLM_Input_own",
+  "code_commit": "1d7cca504cc234c8fd148f1e89201cf9d22423d9",
+  "retrieval": {
+    "chunk_size": 800,
+    "chunk_overlap": 200,
+    "top_k": 5,
+    "embedding_model": "all-MiniLM-L6-v2"
+  },
+  "llm_params": {
+    "temperature": 0.1,
+    "top_p": 0.9,
+    "max_tokens": 4096,
+    "seed": 42
+  }
+}
