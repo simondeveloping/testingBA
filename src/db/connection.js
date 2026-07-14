@@ -9,7 +9,12 @@ const orders = [
   { id: 2, userId: 2, item: "Maus" },
 ];
 
-const tables = { users, orders };
+const products = [
+  { id: 1, name: "Laptop", price: 899.0, supplierId: "SUP-1" },
+  { id: 2, name: "Maus", price: 19.5, supplierId: "SUP-2" },
+];
+
+const tables = { users, orders, products };
 
 function query(table, predicate) {
   const rows = tables[table] || [];

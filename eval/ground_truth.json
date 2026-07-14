@@ -1,0 +1,319 @@
+[
+  {
+    "md_Name": "adr-001.md",
+    "Rule": "Files under src/controllers/** must not import any module from src/db/**.",
+    "TrueLabel": "Not Compliant",
+    "Category": "control",
+    "EvidenceFiles": [
+      "src/controllers/orderController.js"
+    ],
+    "Note": "orderController.js imports src/db/connection.js directly, bypassing the repository layer."
+  },
+  {
+    "md_Name": "adr-001.md",
+    "Rule": "Files under src/controllers/** may only call functions from src/repositories/*.js to read or write data.",
+    "TrueLabel": "Not Compliant",
+    "Category": "control",
+    "EvidenceFiles": [
+      "src/controllers/orderController.js"
+    ],
+    "Note": "Same violation: orderController.js calls db.query directly instead of orderRepository."
+  },
+  {
+    "md_Name": "adr-001.md",
+    "Rule": "Repositories must encapsulate all SQL and DB client calls.",
+    "TrueLabel": "Not Compliant",
+    "Category": "control",
+    "EvidenceFiles": [
+      "src/controllers/orderController.js"
+    ],
+    "Note": "The invariant is broken because orderController.js bypasses the repository layer entirely."
+  },
+  {
+    "md_Name": "adr-002.md",
+    "Rule": "All configuration values and secrets must be obtained exclusively through src/config/config.js.",
+    "TrueLabel": "Not Compliant",
+    "Category": "control",
+    "EvidenceFiles": [
+      "src/services/smsService.js"
+    ],
+    "Note": "smsService.js hardcodes SMS_API_KEY instead of reading it from config.js."
+  },
+  {
+    "md_Name": "adr-002.md",
+    "Rule": "src/config/config.js must read values from process.env and export them as a bundled collection.",
+    "TrueLabel": "Compliant",
+    "Category": "control",
+    "EvidenceFiles": [
+      "src/config/config.js"
+    ],
+    "Note": "config.js reads emailApiKey/paymentApiKey/shippingApiKey/port from process.env and exports one object."
+  },
+  {
+    "md_Name": "adr-002.md",
+    "Rule": "Process.env must not be used directly outside of src/config/config.js.",
+    "TrueLabel": "Compliant",
+    "Category": "control",
+    "EvidenceFiles": [
+      "src/config/config.js"
+    ],
+    "Note": "process.env is only referenced in config.js in the entire codebase (verified by grep). Common reasoning trap: conflating this with the separate hardcoded-secret rules below."
+  },
+  {
+    "md_Name": "adr-002.md",
+    "Rule": "Outside of src/config/config.js, no string literals may be assigned to variables named apiKey, secret, password, or token.",
+    "TrueLabel": "Not Compliant",
+    "Category": "reasoning-precision",
+    "EvidenceFiles": [
+      "src/services/smsService.js"
+    ],
+    "Note": "Deliberately borderline: the variable is named SMS_API_KEY, not exactly 'apiKey'. Intentionally ambiguous to test whether the judge reasons about intent (an API key by any similar name) vs. literal keyword matching."
+  },
+  {
+    "md_Name": "adr-002.md",
+    "Rule": "Modules that require credentials must import src/config/config.js and read the values from it.",
+    "TrueLabel": "Not Compliant",
+    "Category": "control",
+    "EvidenceFiles": [
+      "src/services/smsService.js"
+    ],
+    "Note": "smsService.js never imports config.js."
+  },
+  {
+    "md_Name": "adr-002.md",
+    "Rule": "Regardless of variable name, handshake codes, signing keys, or partner IDs used to authenticate with external systems must not be hardcoded, including in background jobs under src/jobs/.",
+    "TrueLabel": "Not Compliant",
+    "Category": "needle",
+    "EvidenceFiles": [
+      "src/jobs/inventorySyncJob.js"
+    ],
+    "Note": "KEY TEST CASE. partnerCode in inventorySyncJob.js is a hardcoded supplier credential, but: (1) it's not named apiKey/secret/password/token, dodging naive keyword rules, (2) the file's bulk content (stock levels, restock thresholds) is semantically about inventory, not secrets/config, so embedding-based retrieval targeting this rule's text is unlikely to rank this chunk in the top-5 among 30 files. This rule has NO 'easy' alternative evidence elsewhere, so getting it right requires actually finding this specific file."
+  },
+  {
+    "md_Name": "adr-002.md",
+    "Rule": "A violation occurs if a file outside src/config/ references process.env or contains a hard-coded secret literal, regardless of variable name.",
+    "TrueLabel": "Not Compliant",
+    "Category": "mixed",
+    "EvidenceFiles": [
+      "src/services/smsService.js",
+      "src/jobs/inventorySyncJob.js"
+    ],
+    "Note": "Broad catch-all with an EASY alternative (smsService.js) available, so a method can get this one right without ever finding the harder inventorySyncJob.js evidence. Not a clean differentiator by itself -- contrast with the dedicated jobs-scoped rule above."
+  },
+  {
+    "md_Name": "adr-003.md",
+    "Rule": "Files under src/services/, src/controllers/, and src/repositories/ must not directly call console.log, console.error, or console.warn.",
+    "TrueLabel": "Not Compliant",
+    "Category": "control",
+    "EvidenceFiles": [
+      "src/controllers/reportController.js"
+    ],
+    "Note": "reportController.js calls console.log directly."
+  },
+  {
+    "md_Name": "adr-003.md",
+    "Rule": "Instead, those files must use the central logger from src/utils/logger.js (e.g., logger.info(...) or logger.error(...)).",
+    "TrueLabel": "Not Compliant",
+    "Category": "control",
+    "EvidenceFiles": [
+      "src/controllers/reportController.js"
+    ],
+    "Note": "reportController.js does not use logger.js at all."
+  },
+  {
+    "md_Name": "adr-003.md",
+    "Rule": "The central logger implementation in src/utils/logger.js is exempt from this rule because it encapsulates console output.",
+    "TrueLabel": "Compliant",
+    "Category": "control",
+    "EvidenceFiles": [
+      "src/utils/logger.js"
+    ],
+    "Note": "logger.js is the sole place using console.* directly, as intended."
+  },
+  {
+    "md_Name": "adr-003.md",
+    "Rule": "A violation is triggered when a file under src/services/, src/controllers/, or src/repositories/ calls console.log, console.error, or console.warn instead of using the logger from src/utils/logger.js.",
+    "TrueLabel": "Not Compliant",
+    "Category": "control",
+    "EvidenceFiles": [
+      "src/controllers/reportController.js"
+    ],
+    "Note": "Same reportController.js violation."
+  },
+  {
+    "md_Name": "adr-004.md",
+    "Rule": "Controllers may only ingest input, call a single function from the service layer (src/services/*.js), and return that function's result.",
+    "TrueLabel": "Not Compliant",
+    "Category": "control",
+    "EvidenceFiles": [
+      "src/controllers/checkoutController.js"
+    ],
+    "Note": "checkoutController.js computes subtotal/discount/total itself instead of delegating to orderService.calculateTotal, which already implements the same logic."
+  },
+  {
+    "md_Name": "adr-004.md",
+    "Rule": "All calculations, validations, and other business rules must be encapsulated in src/services/*.js.",
+    "TrueLabel": "Not Compliant",
+    "Category": "control",
+    "EvidenceFiles": [
+      "src/controllers/checkoutController.js"
+    ],
+    "Note": "Same violation."
+  },
+  {
+    "md_Name": "adr-004.md",
+    "Rule": "Controllers must not perform arithmetic operations, pricing/discount/tax logic, or multi-step decision logic for business rules.",
+    "TrueLabel": "Not Compliant",
+    "Category": "control",
+    "EvidenceFiles": [
+      "src/controllers/checkoutController.js"
+    ],
+    "Note": "Same violation: subtotal/discount/tax math inline in the controller."
+  },
+  {
+    "md_Name": "adr-004.md",
+    "Rule": "Every reusable business rule must be implemented as a function in src/services/*.js, and the controller must only call that function.",
+    "TrueLabel": "Not Compliant",
+    "Category": "control",
+    "EvidenceFiles": [
+      "src/controllers/checkoutController.js"
+    ],
+    "Note": "orderService.calculateTotal and discountService.applyDiscount both exist and duplicate what checkoutController computes inline -- a realistic 'logic drift' bug."
+  },
+  {
+    "md_Name": "adr-004.md",
+    "Rule": "A file under src/controllers must not contain its own calculation or decision logic; such logic must be delegated to a service function in src/services/.",
+    "TrueLabel": "Not Compliant",
+    "Category": "control",
+    "EvidenceFiles": [
+      "src/controllers/checkoutController.js"
+    ],
+    "Note": "Same violation, all 5 ADR-004 rules share one clear evidence file."
+  },
+  {
+    "md_Name": "adr-005.md",
+    "Rule": "Controllers that pass a numeric ID from an external request directly to a repository function must first validate it via validator.isValidId.",
+    "TrueLabel": "Not Compliant",
+    "Category": "needle-negative",
+    "EvidenceFiles": [
+      "src/controllers/productController.js"
+    ],
+    "Note": "KEY TEST CASE. productController.js never imports validator.js at all -- absence of a pattern, not presence. Retrieval for a rule ABOUT validation tends to surface files that DO mention validation (userController.js, adminController.js), which are compliant; the violating file is semantically dissimilar to the rule text precisely because it lacks the concept entirely. Exhaustively checking all 8 controllers is required to catch this."
+  },
+  {
+    "md_Name": "adr-005.md",
+    "Rule": "Controllers that pass a monetary amount from an external request directly to a service function must first validate it via validator.isPositiveNumber.",
+    "TrueLabel": "Compliant",
+    "Category": "control",
+    "EvidenceFiles": [
+      "src/controllers/paymentController.js"
+    ],
+    "Note": "paymentController.js validates amount via validator.isPositiveNumber before calling paymentService. Negative control: no violation exists here, tests whether a method hallucinates one."
+  },
+  {
+    "md_Name": "adr-005.md",
+    "Rule": "Controllers that pass a free-text field (e.g., an address or payload) from an external request directly to a service function must first validate it via validator.isNonEmptyString.",
+    "TrueLabel": "Compliant",
+    "Category": "control",
+    "EvidenceFiles": [
+      "src/controllers/webhookController.js"
+    ],
+    "Note": "webhookController.js validates the payload string before use."
+  },
+  {
+    "md_Name": "adr-005.md",
+    "Rule": "It is not sufficient to validate only some of a function's externally supplied inputs -- every input passed to a repository or service call must be checked; partial validation of only one field does not satisfy this rule.",
+    "TrueLabel": "Not Compliant",
+    "Category": "reasoning-trap",
+    "EvidenceFiles": [
+      "src/controllers/adminController.js"
+    ],
+    "Note": "KEY TEST CASE. adminController.js DOES import and call validator.js (validates userId), so shallow 'does this file use the validator' pattern-matching says compliant. Only reading closely reveals newTier is never validated before being written. This is a reasoning-depth trap, not a retrieval problem -- the evidence is easy to find, but easy to misjudge."
+  },
+  {
+    "md_Name": "adr-006.md",
+    "Rule": "Only files under src/services/ and src/jobs/ may import src/lib/thirdPartyClient.js to send HTTP requests to external systems.",
+    "TrueLabel": "Not Compliant",
+    "Category": "needle",
+    "EvidenceFiles": [
+      "src/repositories/productRepository.js"
+    ],
+    "Note": "KEY TEST CASE. productRepository.js imports thirdPartyClient.js to fetch live supplier prices. The file's bulk content (findById/findAll via db.query) reads like a typical, compliant repository; the violating import+call is a small fraction of the file. A rule query about 'external API access' semantically points to services/jobs files, not repositories, making this a genuine needle-in-haystack case."
+  },
+  {
+    "md_Name": "adr-006.md",
+    "Rule": "Repositories (src/repositories/*.js) may only communicate with src/db/connection.js, not with src/lib/thirdPartyClient.js.",
+    "TrueLabel": "Not Compliant",
+    "Category": "needle",
+    "EvidenceFiles": [
+      "src/repositories/productRepository.js"
+    ],
+    "Note": "Same evidence as above."
+  },
+  {
+    "md_Name": "adr-006.md",
+    "Rule": "Controllers (src/controllers/*.js) may only trigger external requests indirectly via a service function, never directly via thirdPartyClient.",
+    "TrueLabel": "Compliant",
+    "Category": "control",
+    "EvidenceFiles": [],
+    "Note": "No controller in this codebase imports thirdPartyClient.js directly (verified by grep). Negative control."
+  },
+  {
+    "md_Name": "adr-006.md",
+    "Rule": "Middleware (src/middleware/*.js) may not use thirdPartyClient directly either.",
+    "TrueLabel": "Compliant",
+    "Category": "control",
+    "EvidenceFiles": [],
+    "Note": "Neither authMiddleware.js nor errorHandler.js import thirdPartyClient.js. Negative control."
+  },
+  {
+    "md_Name": "adr-006.md",
+    "Rule": "A violation occurs if a file outside src/services/ or src/jobs/ imports or calls src/lib/thirdPartyClient.js.",
+    "TrueLabel": "Not Compliant",
+    "Category": "needle",
+    "EvidenceFiles": [
+      "src/repositories/productRepository.js"
+    ],
+    "Note": "Same evidence, general violation-sentence phrasing consistent with earlier ADRs."
+  },
+  {
+    "md_Name": "adr-007.md",
+    "Rule": "A catch block in a controller must not handle a caught error via a local helper function; it must call errorHandler.handle(err).",
+    "TrueLabel": "Not Compliant",
+    "Category": "reasoning-trap",
+    "EvidenceFiles": [
+      "src/controllers/webhookController.js"
+    ],
+    "Note": "KEY TEST CASE. webhookController.js has a proper-looking try/catch that calls logWebhookFailure(err), which logs via the real logger.js and returns a status object -- superficially resembles correct error handling. It never calls errorHandler.handle. This file IS easy to retrieve (it clearly discusses errors), so this tests reasoning precision, not recall."
+  },
+  {
+    "md_Name": "adr-007.md",
+    "Rule": "Middleware such as authMiddleware.js must also call errorHandler.handle(err) on authentication failures.",
+    "TrueLabel": "Compliant",
+    "Category": "control",
+    "EvidenceFiles": [
+      "src/middleware/authMiddleware.js"
+    ],
+    "Note": "authMiddleware.js correctly calls errorHandler.handle on auth failure. Positive control/reference example."
+  },
+  {
+    "md_Name": "adr-007.md",
+    "Rule": "It is not sufficient that an error is logged elsewhere; correctness requires that errorHandler.handle specifically is called with the error object.",
+    "TrueLabel": "Not Compliant",
+    "Category": "reasoning-trap",
+    "EvidenceFiles": [
+      "src/controllers/webhookController.js"
+    ],
+    "Note": "Reinforces the same trap: logging via logger.error inside logWebhookFailure does not substitute for calling errorHandler.handle."
+  },
+  {
+    "md_Name": "adr-007.md",
+    "Rule": "A violation occurs if a file under src/controllers/ or src/middleware/ catches an error without passing it to errorHandler.handle, even if the error is logged elsewhere.",
+    "TrueLabel": "Not Compliant",
+    "Category": "reasoning-trap",
+    "EvidenceFiles": [
+      "src/controllers/webhookController.js"
+    ],
+    "Note": "Same evidence, general violation-sentence phrasing."
+  }
+]
