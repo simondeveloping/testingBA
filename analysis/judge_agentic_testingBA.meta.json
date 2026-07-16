@@ -1,0 +1,26 @@
+{
+  "script": "adr_judge_agentic.py",
+  "timestamp_utc": "2026-07-16T07:56:41Z",
+  "model_name": "gpt-5-nano",
+  "api_url": "http://d-ew-bp03.devlef.campus.rwth-aachen.de:42000/v1/chat/completions",
+  "output_file": "Results/llms/agentic/judge_agentic_testingBA.csv",
+  "input_root": "/home/ps-admin/_Arbeit/testing/ADRPaper/replication_package_ADR/replication_package/LLM_Input_own",
+  "repo_root": "/tmp/claude-10133/-home-ps-admin--Arbeit-testing-ADRPaper-replication-package-ADR-replication-package/5a54d0e9-1208-4d35-b60c-727f79397a7b/scratchpad/agent_sandbox",
+  "code_commit": "7b56eb4e6c973ab78d62bb9c229d6adee4bfba3f",
+  "agent": {
+    "max_steps": 12,
+    "tools": [
+      "list_files",
+      "grep",
+      "read_file"
+    ],
+    "grep_max_matches": 60,
+    "read_max_chars": 9000
+  },
+  "llm_params": {
+    "temperature": 0.1,
+    "top_p": 0.9,
+    "max_tokens": 4096,
+    "seed": 42
+  }
+}
