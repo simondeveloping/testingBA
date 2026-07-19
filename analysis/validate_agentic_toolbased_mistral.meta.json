@@ -1,0 +1,26 @@
+{
+  "script": "adr_validate_agentic.py",
+  "timestamp_utc": "2026-07-19T14:16:37Z",
+  "model_name": "mistral-small-4-119b-2603",
+  "api_url": "http://d-ew-bp03.devlef.campus.rwth-aachen.de:42000/v1/chat/completions",
+  "output_file": "Results/llms/agentic/validate_agentic_toolbased_mistral.csv",
+  "input_csv": "/home/ps-admin/_Arbeit/testing/ADRPaper/replication_package_ADR/replication_package/Results/llms/agentic/judge_agentic_testingBA.csv",
+  "repo_root": "/tmp/claude-10133/-home-ps-admin--Arbeit-testing-ADRPaper-replication-package-ADR/8b56355a-33c8-4ddf-9b04-a848f9bfbf5e/scratchpad/agent_repo_root_7b56eb4",
+  "code_commit": "7b56eb4e6c973ab78d62bb9c229d6adee4bfba3f",
+  "agent": {
+    "max_steps": 12,
+    "tools": [
+      "list_files",
+      "grep",
+      "read_file"
+    ],
+    "grep_max_matches": 60,
+    "read_max_chars": 9000
+  },
+  "llm_params": {
+    "temperature": 0.1,
+    "top_p": 0.9,
+    "max_tokens": 4096,
+    "seed": 42
+  }
+}

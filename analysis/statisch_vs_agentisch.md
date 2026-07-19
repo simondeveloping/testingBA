@@ -5,6 +5,19 @@ gegen **denselben Code-Stand** (Commit `7b56eb4`) mit **demselben Judge-Modell**
 der einzige Unterschied ist, wie der Judge an seine Code-Evidenz kommt. Gemessen wird gegen die
 per Konstruktion bekannte Ground Truth (`testingBA/eval/ground_truth.json`).
 
+**Stand dieses Dokuments:** Inzwischen wurde auch die Validierungsstufe im agentischen Zweig
+vollständig auf Tool-Zugriff umgestellt (Abschnitt 5.2) — der agentische Vergleich ist damit
+end-to-end agentisch (Judge **und** Validatoren), nicht mehr nur der Judge allein. Abschnitt 5
+zeigt beide Varianten (RAG- vs. tool-basierte Validatoren) nebeneinander, weil der Unterschied
+selbst ein zentrales Ergebnis ist.
+
+**Kurzfassung für Eilige:** Judge agentisch schlägt Judge statisch 81% vs. 75% (Abschnitt 2).
+Validatoren müssen dieselbe Evidenzbasis wie ihr Judge haben, sonst wird die Validierung zum
+Rauschen — RAG-Validatoren gegen einen agentischen Judge fielen auf 59–62% Genauigkeit, mit
+tool-basierten Validatoren stieg das auf 92–94% (Abschnitt 5). ~4× Tokenkosten für den Judge
+(Abschnitt 4). Nicht alle Modelle sind gleich zuverlässig im mehrstufigen Tool-Protokoll
+(Abschnitt 6.2).
+
 ## 1. Die beiden Ansätze
 
 **Statisch (`adr_judge.py`, Original-Paper-Methode):** Der Code wird in 800-Zeichen-Chunks
@@ -108,10 +121,13 @@ Retrieval-kritischen Kategorien) wird mit gut dem Vierfachen an Tokens erkauft. 
 Bachelorarbeit ist das ein sauberer Trade-off-Befund: Der agentische Ansatz lohnt sich genau
 dort, wo Regeln erschöpfende Suche verlangen ("nirgends darf X"), nicht pauschal.
 
-## 5. Unerwarteter Nebenbefund: RAG-Validatoren zerstören korrekte Agenten-Urteile
+## 5. RAG-Validatoren zerstören korrekte Agenten-Urteile — und der Fix bestätigt die Ursache
 
-Die Validierungsstufe wurde bewusst unverändert gelassen ("wie gewohnt", RAG-basiert). Ergebnis
-der 3 Validatoren gegen den agentischen Judge (81% korrekt):
+### 5.1 Ausgangsbefund: Validatoren blieben RAG-basiert ("wie gewohnt")
+
+Im ersten Durchlauf wurde die Validierungsstufe bewusst unverändert gelassen: Die 3 Validatoren
+bekamen weiterhin nur ihre eigenen Top-5-RAG-Snippets vorgelegt, obwohl der Judge inzwischen
+agentisch arbeitete. Ergebnis gegen den agentischen Judge (81% korrekt):
 
 | Validator | Genauigkeit | Bestätigt richtig | Anchoring-Fehler | Korrigiert | **Bricht korrektes Urteil** |
 |---|---|---|---|---|---|
@@ -119,25 +135,50 @@ der 3 Validatoren gegen den agentischen Judge (81% korrekt):
 | gpt-oss-120b | 62% | 16/32 | 2 | 4 | **10** |
 | gpt-5.2 | 59% | 14/32 | 0 | 5 | **12** |
 
-Das kehrt die Rangfolge aus der statischen Rotation **um**: gpt-5.2, dort der beste Validator
-(Netto +5), wird hier zum schädlichsten (12 zerstörte korrekte Urteile). Ursache: Die Validatoren
-sehen weiterhin nur ihre eigenen Top-5-RAG-Snippets. Der agentische Judge begründet seine Urteile
-aber mit Evidenz (z.B. `productRepository.js`), die in diesen Snippets oft gar nicht vorkommt.
-Ein kritischer Validator, der konsequent verlangt "ich glaube nur, was ich in meiner Evidenz
-sehe", lehnt dann korrekte Urteile ab — nicht trotz, sondern **wegen** seiner epistemischen
-Strenge. mistral-small schneidet nur deshalb am besten ab, weil es am meisten abnickt und der
-Judge meistens recht hat.
+Das kehrte die Rangfolge aus der statischen Rotation **um**: gpt-5.2, dort der beste Validator
+(Netto +5), wurde hier zum schädlichsten (12 zerstörte korrekte Urteile). Vermutete Ursache: Die
+Validatoren sahen weiterhin nur ihre eigenen Top-5-RAG-Snippets, während der agentische Judge
+seine Urteile mit Evidenz begründet (z.B. `productRepository.js`), die in diesen Snippets oft gar
+nicht vorkommt — ein kritischer Validator lehnt dann korrekte Urteile ab, nicht trotz, sondern
+**wegen** seiner epistemischen Strenge.
 
-**Konsequenz für das Design:** Die Evidenzbeschaffung der Validierungsstufe muss zur
-Evidenzbeschaffung der Judge-Stufe passen. Sinnvolle Optionen: (a) Validatoren ebenfalls agentisch
-machen, oder (b) dem Validator die vom Agenten tatsächlich eingesehene Evidenz (Spalte
-`Agent_Trace`/`Retrieved_Context` im CSV) statt eigener RAG-Snippets vorlegen. Beides ist mit der
-vorhandenen Infrastruktur umsetzbar, wurde hier aber bewusst nicht gemacht, um zuerst den
-Ist-Zustand ("Validatoren wie gewohnt") zu dokumentieren.
+### 5.2 Fix: Validatoren bekommen dieselben Werkzeuge wie der Judge
 
-## 6. Harness-Qualität als eigener Befund: der path_filter-Bug (v1)
+Um die Ursache zu prüfen statt nur zu vermuten, wurde Option (a) aus der ursprünglichen
+"Konsequenz für das Design" umgesetzt: ein neues Skript `adr_validate_agentic.py` gibt den
+Validatoren dieselben drei Werkzeuge (`list_files`, `grep`, `read_file`) wie dem Judge. Damit ein
+methodisch sauberer Vergleich zum RAG-Fall entsteht, urteilt der Validator dabei **unabhängig neu**
+über die Regel (gleiches Ausgabeschema wie der Judge: Rule/Judgement/Reason) statt explizit nach
+"stimmst du zu?" gefragt zu werden — die Zustimmung (Yes/No) wird anschließend in Python aus dem
+Vergleich beider Urteile abgeleitet, nicht vom Modell selbst erfragt (Details/Begründung für diese
+Prompt-Entscheidung in Abschnitt 6.2). Ergebnis, **auf demselben agentischen Judge** (81%):
 
-Der erste agentische Lauf (archiviert in `Results/llms/agentic/v1_toolbug/`) enthielt einen
+| Validator | Genauigkeit (RAG → Tool-basiert) | Bestätigt richtig | Anchoring-Fehler | Korrigiert | **Bricht korrektes Urteil** | Netto (Fix−Bruch) |
+|---|---|---|---|---|---|---|
+| gpt-5.2 | 59% → **94%*** | 26/32 | 2 | 4 | **0** | RAG: −7 → Tool: **+4** |
+| gpt-oss-120b | 62% → **92%*** (26/32 auswertbar, s.u.) | 20/26 | 2 | 4 | **0** | RAG: −6 → Tool: **+4** |
+| mistral-small | 84% → 84% (31/32 auswertbar) | 24/31 | 4 | 2 | 1 | RAG: +1 → Tool: +1 |
+
+\* gpt-5.2: 0 Fehlerzeilen. gpt-oss-120b: 6/32 Zeilen unparsebar (Formatfehler, s. Abschnitt 6.2),
+Genauigkeit auf den übrigen 26 Zeilen berechnet.
+
+**Die Hypothese bestätigt sich deutlich:** Sobald der Validator dieselbe Evidenzbasis wie der
+Judge hat, sinkt "Bricht korrektes Urteil" bei gpt-5.2 und gpt-oss-120b von 12 bzw. 10 auf **0**,
+und die Genauigkeit springt von 59%/62% auf 94%/92%. mistral-small bleibt nahezu unverändert
+(84%→84%) — es war schon im RAG-Setup der zurückhaltendste Validator (nickt am meisten ab) und
+profitiert daher am wenigsten von besserer Evidenz, weil es ohnehin selten widerspricht.
+
+**Einordnung für die Bachelorarbeit:** Der ursprüngliche Befund aus Abschnitt 5.1 ("gpt-5.2 ist
+der schädlichste Validator") war kein Modelldefizit, sondern ein **Infrastruktur-Artefakt**: ein
+Mismatch zwischen der Evidenzbeschaffung von Judge und Validator. Das ist methodisch der wichtigere
+Befund als die reine Genauigkeitszahl — er zeigt, dass bei agentischen Multi-Stufen-Pipelines
+*alle* Stufen dieselbe Evidenzgrundlage brauchen, sonst wird die "Validierung" zum Rauschen.
+
+## 6. Harness-Qualität als eigener Befund
+
+### 6.1 Der path_filter-Bug (v1)
+
+Der erste agentische Judge-Lauf (archiviert in `Results/llms/agentic/v1_toolbug/`) enthielt einen
 Werkzeug-Fehler: Der `path_filter`-Parameter von `grep` war als **Substring**-Vergleich
 implementiert, die Modelle verwendeten ihn aber intuitiv als **Regex** (z.B.
 `"src/controllers|src/middleware"`). Ergebnis: `grep` meldete fälschlich "(no matches)" — bei
@@ -146,10 +187,41 @@ einem Fall mit falschem Endurteil ("kein catch-Block gefunden", obwohl `webhookC
 einen hat). Nach dem Fix (path_filter wird als Regex interpretiert, Substring als Fallback)
 wurde der komplette Lauf wiederholt; nur der Wiederholungslauf zählt für den Vergleich.
 
-**Lehre für die Arbeit:** Beim agentischen Ansatz wird die Werkzeug-Implementierung selbst Teil
-der Messkette. Ein subtiler Semantik-Unterschied zwischen dem, was das Modell erwartet, und dem,
-was das Tool tut, verfälscht Ergebnisse, ohne dass es im Output sichtbar wäre — ein
-Qualitätsrisiko, das der statische Ansatz in dieser Form nicht hat.
+### 6.2 Modell-Zuverlässigkeit im agentischen Modus ist nicht gleich (gpt-oss-120b)
+
+Beim Bau des agentischen Validators (Abschnitt 5.2) zeigten sich zwei weitere, rein
+infrastrukturelle Probleme — beide erst beim Testen mit **mehreren** Modellen sichtbar, weil der
+ursprüngliche agentische Judge nur mit gpt-5-nano lief:
+
+1. **Leerer Content trotz HTTP 200.** Mit dem ursprünglichen Prompt-Design (Validator wird explizit
+   gefragt "stimmst du dem LRM-Urteil zu, Yes/No?") lieferte gpt-oss-120b bei diesem Gateway
+   reproduzierbar `content: null` (`finish_reason: "stop"`, keine Tokenknappheit) — vermutlich
+   bleibt die Antwort im internen Reasoning-Kanal hängen, ohne in den sichtbaren Kanal überzugehen.
+   Bisektion des Prompts zeigte: nicht Länge oder Zitat-Zeichen waren die Ursache, sondern die
+   **Aufgabenform selbst** ("bewerte die Antwort eines anderen Modells"). Der Fix war eine
+   Umformulierung: Der Validator urteilt unabhängig neu mit demselben Schema wie der Judge
+   (Rule/Judgement/Reason), Zustimmung wird in Python aus dem Vergleich beider Urteile berechnet,
+   nicht vom Modell selbst erfragt. Damit sank die Leer-Content-Rate von 6/6 auf 0/6 in
+   wiederholten Tests.
+2. **Mehrere JSON-Objekte in einer Antwort.** Auch nach Fix 1 blieb eine Restfehlerquote: gpt-oss-120b
+   hängt gelegentlich mehrere Tool-Aufrufe oder Prosa+JSON in eine einzige Antwort, statt (wie
+   gpt-5-nano und gpt-5.2 durchgängig) auf das Tool-Ergebnis zu warten. Der ursprüngliche Parser
+   (`adr_judge_agentic.py`, "erstes `{` bis letztes `}`") verschmilzt dann mehrere Objekte zu
+   ungültigem JSON. Fix: Klammer-zählendes Parsing, das nur das **erste vollständige** JSON-Objekt
+   extrahiert (in beiden agentischen Skripten korrigiert). Das senkte die Fehlerquote von 15/32 auf
+   6/32 für gpt-oss-120b als Validator; die verbleibenden 6 sind größtenteils echte
+   Leer-Content-Fälle, die auch mit dem gefixten Prompt gelegentlich (nicht mehr systematisch)
+   auftreten. mistral-small (1/32) und gpt-5.2 (0/32) zeigten dieses Verhalten praktisch nicht.
+
+**Lehre für die Arbeit:** Beim agentischen Ansatz wird die Werkzeug- **und** Parsing-Implementierung
+selbst Teil der Messkette, und zwar modellabhängig unterschiedlich stark. Ein Modell, das im
+statischen (Ein-Schuss-JSON) Modus unauffällig ist (gpt-oss-120b lag als Judge in Runde B nur 9
+Punkte hinter dem besten Modell, siehe `model_rotation_analysis.md`), kann im mehrstufigen
+Tool-Loop deutlich unzuverlässiger werden. Das ist ein eigenständiges, für die Bachelorarbeit
+relevantes Ergebnis: **die Eignung für agentische Pipelines ist keine reine Funktion der
+Urteilsgenauigkeit, sondern auch der Fähigkeit, ein mehrstufiges Tool-Protokoll diszipliniert
+einzuhalten** — eine Eigenschaft, die ein rein statischer Vergleich (Abschnitt 0.5 in
+`model_rotation_analysis.md`) gar nicht erst sichtbar machen kann.
 
 ## 7. Limitationen dieses Vergleichs
 
@@ -164,17 +236,26 @@ Qualitätsrisiko, das der statische Ansatz in dieser Form nicht hat.
    RAG-Schwächen zu treffen. Der faire Schluss lautet nicht "agentisch ist 6 Punkte besser",
    sondern: "agentisch löst die Fallklassen, die für Top-k-Retrieval strukturell unerreichbar
    sind, bei gleicher Leistung auf Kontrollfällen und ~4× Tokenkosten."
-4. **Nur ein Judge-Modell (gpt-5-nano) im agentischen Modus getestet.** Ob andere Modelle die
-   Tool-Schleife ähnlich gut bedienen, ist offen.
+4. **Nur ein Judge-Modell (gpt-5-nano) im agentischen Judge-Modus getestet** — ob andere Modelle die
+   Tool-Schleife als *Judge* ähnlich gut bedienen, ist offen. Als *Validator* wurden inzwischen 3
+   weitere Modelle agentisch getestet (Abschnitt 6.2): Zuverlässigkeit unterschied sich dort
+   deutlich (gpt-5.2/mistral-small nahezu fehlerfrei, gpt-oss-120b 6/32 Formatfehler) — das legt
+   nahe, dass dieselbe Streuung auch in der Judge-Rolle zu erwarten wäre, ist aber nicht direkt
+   getestet.
 5. **Max. 12 Tool-Schritte, gekappte Tool-Ausgaben** (60 Grep-Treffer, 9.000 Zeichen pro Datei) —
    bei größeren Projekten könnten diese Limits selbst zum Engpass werden.
+6. **gpt-oss-120b-Genauigkeit als Tool-Validator (92%) auf reduzierter Basis.** Berechnet auf 26/32
+   auswertbaren Zeilen (6 Formatfehler ausgeschlossen) — nicht direkt mit den 32/32-Werten der
+   anderen Modelle vergleichbar.
 
 ## 8. Dateien
 
 | Datei | Inhalt |
 |---|---|
 | `Scripts/02_llms/adr_judge_agentic.py` | Agentischer Judge (im Replication Package) |
-| `Results/llms/agentic/judge_agentic_testingBA.csv` + `.meta.json` | Judge-Ergebnisse inkl. `Agent_Steps`, `Agent_Trace` (komplette Tool-Historie pro Regel), Token/Latenz |
-| `Results/llms/agentic/validate_agentic_*.csv` + `.meta.json` | 3 Validator-Ergebnisse (RAG-basiert, unverändert) |
-| `Results/llms/agentic/v1_toolbug/` | Archivierter erster Lauf mit path_filter-Bug (Dokumentation) |
-| `Results/llms/judge_testingBA.csv` | Statische Vergleichsbasis (Runde A) |
+| `Scripts/02_llms/adr_validate_agentic.py` | Agentischer Validator, gleiche Tools wie der Judge (im Replication Package) |
+| `judge_agentic_testingBA.csv` + `.meta.json` | Judge-Ergebnisse inkl. `Agent_Steps`, `Agent_Trace` (komplette Tool-Historie pro Regel), Token/Latenz |
+| `validate_agentic_*.csv` + `.meta.json` | 3 Validator-Ergebnisse, **RAG-basiert** (Ausgangsbefund, Abschnitt 5.1) |
+| `validate_agentic_toolbased_*.csv` + `.meta.json` | 3 Validator-Ergebnisse, **agentisch/tool-basiert** (Fix, Abschnitt 5.2) — zusätzliche Spalten `Verify_Agent_Steps`, `Verify_Agent_Trace` |
+| `Results/llms/agentic/v1_toolbug/` (Replication Package) | Archivierter erster Judge-Lauf mit path_filter-Bug (Dokumentation) |
+| `judge_testingBA.csv` (Branch `statisch`) | Statische Vergleichsbasis (Runde A) |
