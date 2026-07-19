@@ -21,10 +21,13 @@ selbst ein zentrales Ergebnis ist.
 (Abschnitt 2), entdeckt dabei deutlich mehr echte Verstöße (Recall `NC` 71%→92%), aber auch mehr
 Fehlalarme bei konformem Code (Recall `C` 88%→50%) — MCC ist für statisch sogar leicht höher
 (0,509 vs. 0,462), und beide Ansätze stimmen nur bei 62% der Regeln überein (Cohen's Kappa 0,186,
-Abschnitt 2b). Validatoren müssen dieselbe Evidenzbasis wie ihr Judge haben, sonst wird die
-Validierung zum Rauschen — RAG-Validatoren gegen einen agentischen Judge fielen auf 59–62%
-Genauigkeit, mit tool-basierten Validatoren stieg das auf 92–94% (Abschnitt 5). ~4× Tokenkosten für
-den Judge (Abschnitt 4). Nicht alle Modelle sind gleich zuverlässig im mehrstufigen Tool-Protokoll
+Abschnitt 2b). **Auf Judge-Ebene allein ist "agentisch besser" also nicht sauber belegt** — erst
+in der vollen Pipeline mit Validatoren, die 3 von 4 Judge-Fehlalarmen wieder korrigieren, gewinnt
+agentisch auf jeder Rolle klar (Abschnitt 2c). Validatoren müssen dieselbe Evidenzbasis wie ihr
+Judge haben, sonst wird die Validierung zum Rauschen — RAG-Validatoren gegen einen agentischen
+Judge fielen auf 59–62% Genauigkeit, mit tool-basierten Validatoren stieg das auf 92–94%
+(Abschnitt 5). ~4× Tokenkosten für den Judge (Abschnitt 4). Nicht alle Modelle sind gleich
+zuverlässig im mehrstufigen Tool-Protokoll
 (Abschnitt 6.2).
 
 ## 1. Die beiden Ansätze
@@ -73,6 +76,9 @@ Das Muster entspricht exakt der Vorhersage aus dem Testdesign:
   allgemein "mehr Intelligenz", sondern spezifisch von der besseren Evidenzbeschaffung.
 - Bei `reasoning-trap` (Evidenz leicht zu finden, aber leicht zu missdeuten) sind beide bei 100% —
   konsistent mit der These, dass diese Kategorie von der Suchmethode unabhängig ist.
+- `reasoning-precision` (n=1) kippte von richtig (statisch) zu falsch (agentisch) — bei einer
+  einzigen Regel nicht interpretierbar, siehe Limitationen.
+
 ## 2b. Vollständiger Metrikvergleich (sklearn, sowie Übereinstimmung der Ansätze)
 
 Ergänzt die reine Accuracy um Precision/Recall/F1 pro Klasse, MCC und die Übereinstimmung
@@ -124,8 +130,55 @@ Evidenzbeschaffung) und relativiert zugleich einen zu einfachen "Sieger"-Rahmen:
 aus beiden Ansätzen könnte prinzipiell mehr Fälle richtig lösen als jeder Ansatz allein, wurde
 hier aber nicht getestet (s. Limitationen).
 
-- `reasoning-precision` (n=1) kippte von richtig (statisch) zu falsch (agentisch) — bei einer
-  einzigen Regel nicht interpretierbar, siehe Limitationen.
+## 2c. Ist agentisch nun "besser"? Judge-Ebene vs. volle Pipeline
+
+Abschnitt 2b zeigt für den **Judge allein** einen Trade-off, keinen klaren Sieg: höhere
+Verstoß-Erkennung (Recall `NC` 71%→92%), aber auch mehr Fehlalarme bei konformem Code
+(Recall `C` 88%→50%), MCC sogar leicht zugunsten von statisch. Auf dieser Ebene ist "agentisch
+ist besser" **nicht** durch die Daten gedeckt — nur "agentisch macht andere Fehler".
+
+Vergleicht man dagegen die **volle Pipeline** (Judge + je 3 Validatoren, reproduzierbar mit
+`Results/RQ2/testingBA/full_pipeline_comparison.py`), gewinnt agentisch auf jeder einzelnen Rolle:
+
+| Rolle | Statisch (RAG) | Agentisch (Tools) |
+|---|---|---|
+| Judge (gpt-5-nano) | 75.0% (24/32) | **81.2%** (26/32) |
+| Validator gpt-oss-120b | 68.8% (22/32) | **92.3%*** (24/26) |
+| Validator mistral-small | 71.9% (23/32) | **83.9%** (26/31) |
+| Validator gpt-5.2 | 75.0% (24/32) | **93.8%** (30/32) |
+
+\* auf 26/32 auswertbaren Zeilen (6 Formatfehler, s. Abschnitt 6.2) — nicht 1:1 vergleichbar mit
+den 32/32-Werten der anderen Zeilen dieser Tabelle.
+
+### Warum widerspricht sich das nicht? Die Validatoren fangen die Judge-Fehlalarme ab
+
+Der agentische Judge produziert 4 Fehlalarme (Fälle mit wahrem Label `Compliant`, bei denen der
+Judge etwas anderes urteilt — genau die Ursache für den niedrigen Recall-`C`-Wert in Abschnitt 2b).
+Reproduzierbar mit demselben Skript (`false_positive_reconciliation.json`):
+
+| Validator | Korrigiert davon zurück auf `Compliant` |
+|---|---|
+| gpt-5.2 | 3/4 |
+| gpt-oss-120b | 3/4 |
+| mistral-small | 1/4 |
+
+Die kritischen Validatoren (gpt-5.2, gpt-oss-120b) bügeln also 3 von 4 Judge-Fehlalarmen wieder
+aus — **aber nur, weil sie dieselbe Werkzeug-Evidenz wie der Judge haben** (mit RAG-Validatoren
+funktioniert das nicht, siehe Abschnitt 5.1: dort sahen die Validatoren die Evidenz gar nicht und
+brachen stattdessen korrekte Urteile). mistral-small, das im RAG-Setup schon der zurückhaltendste
+Validator war, korrigiert entsprechend am wenigsten (1/4).
+
+### Fazit für die Bachelorarbeit
+
+Die pauschale Aussage "agentisch ist besser als statisch" ist **zu grob** und wird von Abschnitt 2b
+allein nicht getragen. Präziser: *Der agentische Judge allein zeigt einen Trade-off (mehr
+Verstöße gefunden, mehr Fehlalarme). Erst im Zusammenspiel mit ebenfalls agentischen Validatoren,
+die dieselbe Evidenzbasis nutzen, wird dieser Trade-off größtenteils aufgelöst — die vollständig
+agentische Pipeline übertrifft die vollständig statische auf jeder gemessenen Rolle. Das ist ein
+Pipeline-Effekt (Zusammenspiel von Judge und Validatoren mit konsistenter Evidenzbasis), kein
+reiner Judge-Effekt.* Das ist die verteidigbare, differenzierte Kernaussage dieser Arbeit — nicht
+"Methode A schlägt Methode B", sondern "die Konsistenz der Evidenzbeschaffung über die gesamte
+Pipeline hinweg entscheidet".
 
 ## 3. Die zwei Schlüsselfälle im Detail
 
@@ -330,3 +383,5 @@ einzuhalten** — eine Eigenschaft, die ein rein statischer Vergleich (Abschnitt
 | `judge_testingBA.csv` (Branch `statisch`) | Statische Vergleichsbasis (Runde A) |
 | `Results/RQ2/testingBA/agentic_vs_static_metrics.py` (Replication Package) | Skript für Abschnitt 2b: sklearn-Metriken + Cohen's Kappa statisch vs. agentisch |
 | `Results/RQ2/testingBA/agentic_vs_static_metrics.csv` + `_agreement.json` + `_confusion.pdf`/`.png` (Replication Package) | Ergebnisse/Grafiken von Abschnitt 2b |
+| `Results/RQ2/testingBA/full_pipeline_comparison.py` (Replication Package) | Skript für Abschnitt 2c: volle Pipeline (Judge+Validatoren) statisch vs. agentisch, plus Fehlalarm-Korrektur-Analyse |
+| `Results/RQ2/testingBA/full_pipeline_comparison.json` + `false_positive_reconciliation.json` (Replication Package) | Ergebnisse von Abschnitt 2c |
