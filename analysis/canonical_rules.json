@@ -33,7 +33,11 @@
   },
   {
     "md_Name": "adr-002.md",
-    "Rule": "A violation occurs if a file outside src/config/ references process.env or contains a hard-coded secret literal."
+    "Rule": "Regardless of variable name, handshake codes, signing keys, or partner IDs used to authenticate with external systems must not be hardcoded, including in background jobs under src/jobs/."
+  },
+  {
+    "md_Name": "adr-002.md",
+    "Rule": "A violation occurs if a file outside src/config/ references process.env or contains a hard-coded secret literal, regardless of variable name."
   },
   {
     "md_Name": "adr-003.md",
@@ -69,6 +73,58 @@
   },
   {
     "md_Name": "adr-004.md",
-    "Rule": "A file under src/controllers  must not contain its own calculation or decision logic; such logic must be delegated to a service function in src/services/."
+    "Rule": "A file under src/controllers must not contain its own calculation or decision logic; such logic must be delegated to a service function in src/services/."
+  },
+  {
+    "md_Name": "adr-005.md",
+    "Rule": "Controllers that pass a numeric ID from an external request directly to a repository function must first validate it via validator.isValidId."
+  },
+  {
+    "md_Name": "adr-005.md",
+    "Rule": "Controllers that pass a monetary amount from an external request directly to a service function must first validate it via validator.isPositiveNumber."
+  },
+  {
+    "md_Name": "adr-005.md",
+    "Rule": "Controllers that pass a free-text field (e.g., an address or payload) from an external request directly to a service function must first validate it via validator.isNonEmptyString."
+  },
+  {
+    "md_Name": "adr-005.md",
+    "Rule": "It is not sufficient to validate only some of a function's externally supplied inputs -- every input passed to a repository or service call must be checked; partial validation of only one field does not satisfy this rule."
+  },
+  {
+    "md_Name": "adr-006.md",
+    "Rule": "Only files under src/services/ and src/jobs/ may import src/lib/thirdPartyClient.js to send HTTP requests to external systems."
+  },
+  {
+    "md_Name": "adr-006.md",
+    "Rule": "Repositories (src/repositories/*.js) may only communicate with src/db/connection.js, not with src/lib/thirdPartyClient.js."
+  },
+  {
+    "md_Name": "adr-006.md",
+    "Rule": "Controllers (src/controllers/*.js) may only trigger external requests indirectly via a service function, never directly via thirdPartyClient."
+  },
+  {
+    "md_Name": "adr-006.md",
+    "Rule": "Middleware (src/middleware/*.js) may not use thirdPartyClient directly either."
+  },
+  {
+    "md_Name": "adr-006.md",
+    "Rule": "A violation occurs if a file outside src/services/ or src/jobs/ imports or calls src/lib/thirdPartyClient.js."
+  },
+  {
+    "md_Name": "adr-007.md",
+    "Rule": "A catch block in a controller must not handle a caught error via a local helper function; it must call errorHandler.handle(err)."
+  },
+  {
+    "md_Name": "adr-007.md",
+    "Rule": "Middleware such as authMiddleware.js must also call errorHandler.handle(err) on authentication failures."
+  },
+  {
+    "md_Name": "adr-007.md",
+    "Rule": "It is not sufficient that an error is logged elsewhere; correctness requires that errorHandler.handle specifically is called with the error object."
+  },
+  {
+    "md_Name": "adr-007.md",
+    "Rule": "A violation occurs if a file under src/controllers/ or src/middleware/ catches an error without passing it to errorHandler.handle, even if the error is logged elsewhere."
   }
 ]

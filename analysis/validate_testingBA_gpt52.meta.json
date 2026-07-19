@@ -1,12 +1,12 @@
 {
   "script": "adr_validate.py",
-  "timestamp_utc": "2026-07-14T09:58:23Z",
+  "timestamp_utc": "2026-07-14T12:42:40Z",
   "model_name": "gpt-5.2",
   "api_url": "http://d-ew-bp03.devlef.campus.rwth-aachen.de:42000/v1/chat/completions",
   "output_file": "Results/llms/validate_testingBA_gpt52.csv",
   "input_root": "/home/ps-admin/_Arbeit/testing/ADRPaper/replication_package_ADR/replication_package/LLM_Input_own",
   "input_csv": "/home/ps-admin/_Arbeit/testing/ADRPaper/replication_package_ADR/replication_package/Results/llms/judge_testingBA.csv",
-  "code_commit": "1d7cca504cc234c8fd148f1e89201cf9d22423d9",
+  "code_commit": "7b56eb4e6c973ab78d62bb9c229d6adee4bfba3f",
   "retrieval": {
     "chunk_size": 800,
     "chunk_overlap": 200,
