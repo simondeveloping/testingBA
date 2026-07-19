@@ -11,11 +11,14 @@ end-to-end agentisch (Judge **und** Validatoren), nicht mehr nur der Judge allei
 zeigt beide Varianten (RAG- vs. tool-basierte Validatoren) nebeneinander, weil der Unterschied
 selbst ein zentrales Ergebnis ist.
 
-**Kurzfassung für Eilige:** Judge agentisch schlägt Judge statisch 81% vs. 75% (Abschnitt 2).
-Validatoren müssen dieselbe Evidenzbasis wie ihr Judge haben, sonst wird die Validierung zum
-Rauschen — RAG-Validatoren gegen einen agentischen Judge fielen auf 59–62% Genauigkeit, mit
-tool-basierten Validatoren stieg das auf 92–94% (Abschnitt 5). ~4× Tokenkosten für den Judge
-(Abschnitt 4). Nicht alle Modelle sind gleich zuverlässig im mehrstufigen Tool-Protokoll
+**Kurzfassung für Eilige:** Judge agentisch schlägt Judge statisch 81% vs. 75% Accuracy
+(Abschnitt 2), entdeckt dabei deutlich mehr echte Verstöße (Recall `NC` 71%→92%), aber auch mehr
+Fehlalarme bei konformem Code (Recall `C` 88%→50%) — MCC ist für statisch sogar leicht höher
+(0,509 vs. 0,462), und beide Ansätze stimmen nur bei 62% der Regeln überein (Cohen's Kappa 0,186,
+Abschnitt 2b). Validatoren müssen dieselbe Evidenzbasis wie ihr Judge haben, sonst wird die
+Validierung zum Rauschen — RAG-Validatoren gegen einen agentischen Judge fielen auf 59–62%
+Genauigkeit, mit tool-basierten Validatoren stieg das auf 92–94% (Abschnitt 5). ~4× Tokenkosten für
+den Judge (Abschnitt 4). Nicht alle Modelle sind gleich zuverlässig im mehrstufigen Tool-Protokoll
 (Abschnitt 6.2).
 
 ## 1. Die beiden Ansätze
@@ -64,6 +67,57 @@ Das Muster entspricht exakt der Vorhersage aus dem Testdesign:
   allgemein "mehr Intelligenz", sondern spezifisch von der besseren Evidenzbeschaffung.
 - Bei `reasoning-trap` (Evidenz leicht zu finden, aber leicht zu missdeuten) sind beide bei 100% —
   konsistent mit der These, dass diese Kategorie von der Suchmethode unabhängig ist.
+## 2b. Vollständiger Metrikvergleich (sklearn, sowie Übereinstimmung der Ansätze)
+
+Ergänzt die reine Accuracy um Precision/Recall/F1 pro Klasse, MCC und die Übereinstimmung
+zwischen den beiden Ansätzen selbst (nicht nur gegen die Ground Truth). Klassen: `C` = Compliant
+(n=8), `NC` = Not Compliant (n=24), `CIA` = Code is Insufficient to Answer (n=0, kommt in dieser
+Ground Truth nie als wahres Label vor — Precision/Recall dafür sind daher immer 0 und nicht
+interpretierbar). Reproduzierbar mit `Results/RQ2/testingBA/agentic_vs_static_metrics.py`
+(Replication Package).
+
+| Metrik | Statisch | Agentisch | Kommentar |
+|---|---|---|---|
+| **Accuracy (gesamt)** | 75.0% (24/32) | **81.2%** (26/32) | s. Abschnitt 2 |
+| **MCC** | **0.509** | 0.462 | Statisch liegt hier vorne — MCC bestraft die Falsch-Positiven bei `C` stärker als reine Accuracy, s.u. |
+| Precision (macro) | 0.481 | 0.504 | |
+| Recall (macro) | 0.528 | 0.472 | |
+| F1 (macro) | 0.482 | 0.484 | praktisch gleich |
+| **Recall `NC`** ("wie viel der Ground-Truth-Verstöße wurden entdeckt") | 70.8% (17/24) | **91.7%** (22/24) | größter Einzelunterschied — genau der Effekt, den Abschnitt 3 an 2 Fällen zeigt |
+| Precision `NC` | **94.4%** | 84.6% | statisch löst weniger falsche Alarme bei `NC` aus |
+| Recall `C` (konformer Code korrekt erkannt) | **87.5%** (7/8) | 50.0% (4/8) | agentisch stuft doppelt so oft konformen Code fälschlich als Verstoß ein |
+| Precision `C` | 50.0% | **66.7%** | |
+
+**Wichtigster Nebenbefund dieses Abschnitts:** Der 6-Punkte-Accuracy-Vorteil von agentisch
+verdeckt einen Trade-off, den die reine Gesamtzahl nicht zeigt. Agentisch **entdeckt deutlich mehr
+echte Verstöße** (Recall `NC` 71%→92%, exakt die "wie viel Ground Truth wurde gefunden"-Frage),
+bezahlt das aber mit **mehr Fehlalarmen bei eigentlich konformem Code** (Recall `C` fällt von 88%
+auf 50% — der agentische Judge stuft 4 von 8 konformen Fällen fälschlich als Verstoß ein, statisch
+nur 1 von 8). Das erklärt auch, warum **MCC** (robust gegenüber der Klassen-Schieflage, 24 `NC`
+vs. 8 `C`) für statisch sogar leicht höher ausfällt als für agentisch, obwohl die rohe Accuracy
+niedriger ist — ein Beleg dafür, dass Accuracy allein hier irreführen kann (vgl. dieselbe Warnung
+in `model_rotation_analysis.md`, Abschnitt 0.5). **Für die Bachelorarbeit:** Je nachdem, ob False
+Negatives (übersehene Verstöße) oder False Positives (fälschlich als Verstoß markierter, tatsächlich
+konformer Code) in der Zielanwendung teurer sind, favorisiert das ein Ansatz-spezifisches Fazit
+statt eines pauschalen "agentisch ist besser".
+
+### Übereinstimmung statisch vs. agentisch (unabhängig von Richtigkeit)
+
+Beide Ansätze prüfen dieselben 32 Regeln — wie oft kommen sie überhaupt zum selben Urteil,
+unabhängig davon, ob dieses Urteil richtig ist?
+
+- **Cohen's Kappa: 0.186** ("leichte" Übereinstimmung nach Landis & Koch, 1977 — Skala: <0
+  keine, 0,00–0,20 leicht, 0,21–0,40 gering, 0,41–0,60 moderat, 0,61–0,80 substanziell)
+- **Rohe Übereinstimmung: 62%** (20/32 identisches Urteil)
+
+Trotz ähnlicher Gesamt-Accuracy (75% vs. 81%) stimmen die beiden Ansätze bei **12 von 32 Regeln
+nicht überein** — sie sind also nicht einfach "beide meistens richtig auf denselben Fällen",
+sondern liegen in unterschiedlichen, sich teils überschneidenden Teilmengen richtig bzw. falsch.
+Das stützt die Design-Prämisse dieser Arbeit (unterschiedliche Fehlerprofile je nach
+Evidenzbeschaffung) und relativiert zugleich einen zu einfachen "Sieger"-Rahmen: Ein Ensemble
+aus beiden Ansätzen könnte prinzipiell mehr Fälle richtig lösen als jeder Ansatz allein, wurde
+hier aber nicht getestet (s. Limitationen).
+
 - `reasoning-precision` (n=1) kippte von richtig (statisch) zu falsch (agentisch) — bei einer
   einzigen Regel nicht interpretierbar, siehe Limitationen.
 
@@ -247,6 +301,15 @@ einzuhalten** — eine Eigenschaft, die ein rein statischer Vergleich (Abschnitt
 6. **gpt-oss-120b-Genauigkeit als Tool-Validator (92%) auf reduzierter Basis.** Berechnet auf 26/32
    auswertbaren Zeilen (6 Formatfehler ausgeschlossen) — nicht direkt mit den 32/32-Werten der
    anderen Modelle vergleichbar.
+7. **Precision/Recall für `CIA` nicht interpretierbar.** Die Klasse "Code is Insufficient to
+   Answer" kommt in der Ground Truth nie als wahres Label vor (n=0) — jedes Modell, das sie
+   vorhersagt, bekommt dafür automatisch Precision=Recall=0, unabhängig von der Modellqualität
+   (Abschnitt 2b). Macro-Mittelwerte sind dadurch nach unten verzerrt; MCC und Accuracy sind hier
+   aussagekräftiger.
+8. **Ensemble aus statisch + agentisch nicht getestet.** Die geringe Cohen's-Kappa-Übereinstimmung
+   (0,186, Abschnitt 2b) legt nahe, dass beide Ansätze teils komplementäre Fehler machen — ob eine
+   Kombination (z.B. Mehrheitsentscheid oder "agentisch nur bei Uneinigkeit") die Gesamtgenauigkeit
+   über 81% heben würde, ist eine offene Frage für weitere Arbeit.
 
 ## 8. Dateien
 
@@ -259,3 +322,5 @@ einzuhalten** — eine Eigenschaft, die ein rein statischer Vergleich (Abschnitt
 | `validate_agentic_toolbased_*.csv` + `.meta.json` | 3 Validator-Ergebnisse, **agentisch/tool-basiert** (Fix, Abschnitt 5.2) — zusätzliche Spalten `Verify_Agent_Steps`, `Verify_Agent_Trace` |
 | `Results/llms/agentic/v1_toolbug/` (Replication Package) | Archivierter erster Judge-Lauf mit path_filter-Bug (Dokumentation) |
 | `judge_testingBA.csv` (Branch `statisch`) | Statische Vergleichsbasis (Runde A) |
+| `Results/RQ2/testingBA/agentic_vs_static_metrics.py` (Replication Package) | Skript für Abschnitt 2b: sklearn-Metriken + Cohen's Kappa statisch vs. agentisch |
+| `Results/RQ2/testingBA/agentic_vs_static_metrics.csv` + `_agreement.json` + `_confusion.pdf`/`.png` (Replication Package) | Ergebnisse/Grafiken von Abschnitt 2b |

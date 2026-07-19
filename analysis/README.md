@@ -19,7 +19,10 @@ fixe Top-5-RAG-Snippets vorgelegt zu bekommen.
 ## Kernergebnis
 
 Judge agentisch 26/32 (81%) vs. Judge statisch 24/32 (75%) gesamt; in den Retrieval-kritischen
-Kategorien `needle` 100% vs. 75% und `needle-negative` 100% vs. 0% — bei ~4,3× Tokenkosten.
+Kategorien `needle` 100% vs. 75% und `needle-negative` 100% vs. 0% — bei ~4,3× Tokenkosten. Kein
+reiner Gewinn: Agentisch entdeckt mehr echte Verstöße (Recall `NC` 71%→92%), löst aber auch mehr
+Fehlalarme bei konformem Code aus (Recall `C` 88%→50%) — MCC ist für statisch sogar leicht höher.
+Beide Ansätze stimmen nur bei 62% der Regeln überein (Cohen's Kappa 0,186). Details: Abschnitt 2b.
 
 Validatoren müssen dieselbe Evidenzbasis wie ihr Judge haben, sonst wird die Validierung zum
 Rauschen: Gegen den agentischen Judge fielen RAG-basierte Validatoren auf 59–62% Genauigkeit
