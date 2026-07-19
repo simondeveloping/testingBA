@@ -8,7 +8,9 @@ Format Status / Context / Decision / Consequences.
 Für die Bachelorarbeit wird dieses Projekt mit zwei LLM-basierten Ansätzen auf ADR-Verstöße
 geprüft: statisch (RAG-Retrieval, Branch `statisch`) und agentisch (Tool-Zugriff für Judge
 **und** Validatoren, Branch `agentisch`). Kernergebnis: Judge agentisch 81% vs. statisch 75%
-Genauigkeit gegen die Ground Truth; bei Validatoren muss die Evidenzbasis zum Judge passen,
+Genauigkeit gegen die Ground Truth — aber kein reiner Gewinn: Agentisch entdeckt mehr echte
+Verstöße (Recall 71%→92%), löst aber auch mehr Fehlalarme bei konformem Code aus (Recall 88%→50%);
+MCC ist für statisch sogar leicht höher. Bei Validatoren muss die Evidenzbasis zum Judge passen,
 sonst sinkt die Genauigkeit von ~93% auf 59–62%.
 
 Vollständiger Bericht: [STATISCH_VS_AGENTISCH.md](STATISCH_VS_AGENTISCH.md)
