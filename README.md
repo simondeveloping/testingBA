@@ -17,6 +17,18 @@ Vollständiger Bericht: [STATISCH_VS_AGENTISCH.md](STATISCH_VS_AGENTISCH.md)
 (Rohdaten/Skripte in `analysis/` auf den Branches [`statisch`](https://github.com/simondeveloping/testingBA/tree/statisch/analysis)
 und [`agentisch`](https://github.com/simondeveloping/testingBA/tree/agentisch/analysis)).
 
+### Multi-Repo-Vergleich (13 reale Zenodo-Repos)
+
+Da ein einzelnes Testprojekt für eine allgemeine Aussage nicht reicht, wurde derselbe Vergleich
+zusätzlich auf 13 echten Open-Source-Repos aus dem Zenodo-Dataset der Original-Studie
+durchgeführt. Kernergebnis: Auf echtem Fremdcode stimmen statisch und agentisch **deutlich
+seltener** überein als bei testingBA (Cohen's Kappa 0,155 vs. 0,186; 40% vs. 62% identisches
+Urteil) — der agentische Judge vermeidet dabei fast vollständig "Code is Insufficient to Answer"
+(0% vs. 33% beim statischen Judge). **Ohne Ground Truth** für diese Repos lässt sich daraus aber
+nicht ableiten, welcher Ansatz genauer ist, nur dass sie sich unterschiedlich verhalten.
+
+Vollständiger Bericht: [VERGLEICH_MEHREREREPOS.md](VERGLEICH_MEHREREREPOS.md).
+
 ## ADR-001: Datenzugriff ausschließlich über die Repository-Schicht
 
 [docs/adr/adr-001.md](docs/adr/adr-001.md)
